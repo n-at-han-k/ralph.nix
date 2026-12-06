@@ -17,22 +17,22 @@
 # Usage:
 #   ralph init [claude]              # scaffold PROMPT_plan.md/PROMPT_build.md/AGENTS.md/
 #                                     # IMPLEMENTATION_PLAN.md/specs/ into the current dir.
-#                                     # Default prompts are agent-neutral (for opencode/pi/
+#                                     # Default prompts are agent-neutral (for opencode2/pi/
 #                                     # custom agents); `ralph init claude` uses the
 #                                     # playbook's own Claude-subagent prompts instead.
 #   ralph [plan|build] [max_iterations]
 #   RALPH_AGENT_CMD='claude -p --dangerously-skip-permissions --model opus' ralph build
-#   RALPH_AGENT=opencode ralph plan 1
-#   RALPH_AGENT=claude   ralph build
-#   RALPH_AGENT=pi       ralph build
+#   RALPH_AGENT=opencode2 ralph plan 1
+#   RALPH_AGENT=claude    ralph build
+#   RALPH_AGENT=pi        ralph build
 #
 # Agent selection (required — no default):
-#   RALPH_AGENT_CMD=<full command> # primary interface; receives prompt on stdin.
-#                                  # Works with any headless agent CLI, not just
-#                                  # the presets below.
-#   RALPH_AGENT=opencode|claude|pi # convenience presets for llm-agents.nix agents;
-#                                  # ignored if RALPH_AGENT_CMD is set.
-#   RALPH_MODEL=<model>            # optional, preset-specific format
+#   RALPH_AGENT_CMD=<full command>        # primary interface; receives prompt on stdin.
+#                                         # Works with any headless agent CLI, not just
+#                                         # the presets below.
+#   RALPH_AGENT=opencode|opencode2|claude|pi # convenience presets for llm-agents.nix agents;
+#                                         # ignored if RALPH_AGENT_CMD is set.
+#   RALPH_MODEL=<model>                   # optional, preset-specific format
 #
 # Notes:
 # - Prompts are expected in the current project: PROMPT_plan.md / PROMPT_build.md
@@ -73,14 +73,14 @@ if [ "${1:-}" = "init" ]; then
   else
     cp "$TEMPLATE_DIR/PROMPT_plan.md" .
     cp "$TEMPLATE_DIR/PROMPT_build.md" .
-    echo "Wrote PROMPT_plan.md/PROMPT_build.md (agent-neutral variant, for opencode/pi/custom agents)."
+    echo "Wrote PROMPT_plan.md/PROMPT_build.md (agent-neutral variant, for opencode2/pi/custom agents)."
   fi
   echo "Also wrote AGENTS.md, IMPLEMENTATION_PLAN.md, specs/ into $(pwd)."
   echo ""
   echo "Next:"
   echo "  \$EDITOR PROMPT_plan.md   # replace [project-specific goal]"
   echo "  \$EDITOR specs/overview.md"
-  echo "  RALPH_AGENT=opencode ralph plan 1"
+  echo "  RALPH_AGENT=opencode2 ralph plan 1"
   exit 0
 fi
 
@@ -104,7 +104,7 @@ fi
 
 if [ -z "${RALPH_AGENT_CMD:-}" ] && [ -z "${RALPH_AGENT:-}" ]; then
   echo "Error: no agent selected. Set RALPH_AGENT_CMD=<full command> (any agent)" >&2
-  echo "       or RALPH_AGENT=opencode|claude|pi (bundled presets). No default is chosen for you." >&2
+  echo "       or RALPH_AGENT=opencode|opencode2|claude|pi (bundled presets). No default is chosen for you." >&2
   exit 1
 fi
 
@@ -138,10 +138,10 @@ run_agent() {
   fi
 
   case "$AGENT" in
-    opencode)
+    opencode|opencode2)
       # OpenCode headless mode. --auto auto-approves non-denied permissions (YOLO for the loop).
       # Fresh session per invocation = fresh context (core Ralph principle).
-      local args=(opencode run --auto)
+      local args=(opencode2 run --auto)
       if [ -n "${RALPH_MODEL:-}" ]; then
         args+=(--model "$RALPH_MODEL")
       fi
@@ -179,7 +179,7 @@ run_agent() {
       "${args[@]}" "$prompt"
       ;;
     *)
-      echo "Unknown RALPH_AGENT='$AGENT'. Use opencode|claude|pi or set RALPH_AGENT_CMD." >&2
+      echo "Unknown RALPH_AGENT='$AGENT'. Use opencode|opencode2|claude|pi or set RALPH_AGENT_CMD." >&2
       exit 1
       ;;
   esac

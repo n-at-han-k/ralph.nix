@@ -1,5 +1,5 @@
 {
-  description = "Ralph loop devShell (opencode/claude/pi via numtide/llm-agents.nix)";
+  description = "Ralph loop devShell (opencode2/claude/pi via numtide/llm-agents.nix)";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
@@ -26,7 +26,7 @@
             packages = [
               pkgs.git
               r.ralph
-              r.opencode
+              r.opencode2
               # r.claude-code
               # r.pi
             ];

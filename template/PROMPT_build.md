@@ -1,6 +1,6 @@
 <!--
   Agent-neutral adaptation of ralph-playbook's files/PROMPT_build.md, for use with
-  RALPH_AGENT=opencode|pi (or any custom RALPH_AGENT_CMD). The upstream file assumes
+  RALPH_AGENT=opencode2|pi (or any custom RALPH_AGENT_CMD). The upstream file assumes
   Claude Code's named subagents (Sonnet/Opus) and "Ultrathink"; this version keeps the
   same structure, numbering, and intent but names no agent-specific feature. If you're
   running RALPH_AGENT=claude, prefer the upstream file instead — it exploits Claude Code's

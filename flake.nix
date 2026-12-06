@@ -1,5 +1,5 @@
 {
-  description = "Ralph loop runner (opencode / claude / pi) packaged via numtide/llm-agents.nix";
+  description = "Ralph loop runner (opencode2 / claude / pi) packaged via numtide/llm-agents.nix";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
@@ -37,15 +37,17 @@
           default = ralph;
           ralph = ralph;
           # Convenience re-exports so you can `nix run` agents from this flake.
-          inherit (agents) opencode pi;
+          inherit (agents) pi;
+          opencode = agents.opencode2;
+          opencode2 = agents.opencode2;
           claude-code = agents.claude-code;
           claude = agents.claude-code;
         });
 
       # Dev shell with the loop script + selected agents available.
       # Usage:
-      #   nix develop ~/src/ralph.nix          # opencode + claude-code + pi + ralph
-      #   nix develop ~/src/ralph.nix#opencode # just opencode + ralph
+      #   nix develop ~/src/ralph.nix            # opencode2 + claude-code + pi + ralph
+      #   nix develop ~/src/ralph.nix#opencode2  # just opencode2 + ralph
       devShells = eachSystem (system:
         let
           pkgs = pkgsFor system;
@@ -56,13 +58,14 @@
             packages = [ ralph pkgs.git pkgs.nodejs ] ++ extra;
             shellHook = ''
               echo "ralph: loop runner available (ralph plan|build [max])"
-              echo "agents on PATH: $(command -v opencode >/dev/null 2>&1 && printf 'opencode ')$(command -v claude >/dev/null 2>&1 && printf 'claude ')$(command -v pi >/dev/null 2>&1 && printf 'pi ')"
+              echo "agents on PATH: $(command -v opencode2 >/dev/null 2>&1 && printf 'opencode2 ')$(command -v claude >/dev/null 2>&1 && printf 'claude ')$(command -v pi >/dev/null 2>&1 && printf 'pi ')"
             '';
           };
         in
         {
-          default = mkShell "ralph" [ agents.opencode agents.claude-code agents.pi ];
-          opencode = mkShell "ralph-opencode" [ agents.opencode ];
+          default = mkShell "ralph" [ agents.opencode2 agents.claude-code agents.pi ];
+          opencode = mkShell "ralph-opencode" [ agents.opencode2 ];
+          opencode2 = mkShell "ralph-opencode2" [ agents.opencode2 ];
           claude = mkShell "ralph-claude" [ agents.claude-code ];
           pi = mkShell "ralph-pi" [ agents.pi ];
         });
@@ -82,7 +85,8 @@
             program = "${self.packages.${system}.ralph}/bin/ralph";
           };
           ralph = self.apps.${system}.default;
-          opencode = mkApp agents.opencode "opencode";
+          opencode = mkApp agents.opencode2 "opencode2";
+          opencode2 = mkApp agents.opencode2 "opencode2";
           claude = mkApp agents.claude-code "claude";
           claude-code = mkApp agents.claude-code "claude";
           pi = mkApp agents.pi "pi";
@@ -91,7 +95,7 @@
       templates = {
         default = {
           path = ./template;
-          description = "Ralph loop devShell (opencode/claude/pi) + prompt templates";
+          description = "Ralph loop devShell (opencode2/claude/pi) + prompt templates";
         };
         ralph = self.templates.default;
       };

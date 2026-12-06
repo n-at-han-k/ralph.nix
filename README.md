@@ -11,17 +11,17 @@ $EDITOR PROMPT_plan.md   # replace "[project-specific goal]" with your actual go
 $EDITOR specs/overview.md  # write down what you're building
 
 # planning pass: reads specs/*, writes/updates IMPLEMENTATION_PLAN.md, implements nothing
-RALPH_AGENT=opencode nix run github:n-at-han-k/ralph.nix -- plan 1
+RALPH_AGENT=opencode2 nix run github:n-at-han-k/ralph.nix -- plan 1
 
 # build loop: each iteration reads IMPLEMENTATION_PLAN.md, picks one item, implements it,
 # runs tests, commits, updates IMPLEMENTATION_PLAN.md, then `git push`es — then repeats
 # with a brand new agent session (fresh context)
-RALPH_AGENT=opencode nix run github:n-at-han-k/ralph.nix -- build 10   # stop after 10 iterations
-RALPH_AGENT=opencode nix run github:n-at-han-k/ralph.nix -- build      # unlimited, Ctrl-C to stop
+RALPH_AGENT=opencode2 nix run github:n-at-han-k/ralph.nix -- build 10   # stop after 10 iterations
+RALPH_AGENT=opencode2 nix run github:n-at-han-k/ralph.nix -- build      # unlimited, Ctrl-C to stop
 ```
 
 ```bash
-# same thing with Claude Code instead of opencode — `init claude` writes the
+# same thing with Claude Code instead of opencode2 — `init claude` writes the
 # playbook's own prompt files, which use Claude Code's subagent feature directly
 nix run github:n-at-han-k/ralph.nix -- init claude
 RALPH_AGENT=claude nix run github:n-at-han-k/ralph.nix -- plan 1
@@ -42,7 +42,7 @@ RALPH_AGENT_CMD='codex exec --full-auto' nix run github:n-at-han-k/ralph.nix -- 
 # just open an agent's normal interactive chat in the current directory — no prompt
 # file, no loop, no commits. Useful for talking to the agent directly with the
 # pinned nix binary instead of installing it yourself.
-nix run github:n-at-han-k/ralph.nix#opencode
+nix run github:n-at-han-k/ralph.nix#opencode2
 nix run github:n-at-han-k/ralph.nix#claude
 nix run github:n-at-han-k/ralph.nix#pi
 ```
@@ -52,8 +52,8 @@ nix run github:n-at-han-k/ralph.nix#pi
 nix registry add ralph github:n-at-han-k/ralph.nix
 
 # then every command above can drop the full url
-RALPH_AGENT=opencode nix run ralph -- build 10
-nix run ralph#opencode
+RALPH_AGENT=opencode2 nix run ralph -- build 10
+nix run ralph#opencode2
 ```
 
 ## nix flake init
@@ -62,7 +62,7 @@ nix run ralph#opencode
 mkdir -p ~/code/my-new-project && cd ~/code/my-new-project
 nix flake init -t github:n-at-han-k/ralph.nix
 
-# this drops in: flake.nix (devShell with ralph + opencode), .envrc, .gitignore,
+# this drops in: flake.nix (devShell with ralph + opencode2), .envrc, .gitignore,
 # PROMPT_plan.md, PROMPT_build.md, AGENTS.md, IMPLEMENTATION_PLAN.md, specs/
 $EDITOR PROMPT_plan.md   # replace "[project-specific goal]" with your actual goal
 $EDITOR specs/overview.md
@@ -70,8 +70,8 @@ $EDITOR specs/overview.md
 nix flake lock
 direnv allow   # or: nix develop
 
-RALPH_AGENT=opencode ralph plan 1
-RALPH_AGENT=opencode ralph build 10
+RALPH_AGENT=opencode2 ralph plan 1
+RALPH_AGENT=opencode2 ralph build 10
 ```
 
 ## flake devshell
@@ -98,7 +98,7 @@ Most projects already have their own `devShells.default` with their own packages
           pkgs.nodejs
           pkgs.postgresql
 +         r.ralph
-+         r.opencode  # or r.claude-code / r.pi, or several
++         r.opencode2  # or r.claude-code / r.pi, or several
         ];
       };
     };
@@ -106,8 +106,8 @@ Most projects already have their own `devShells.default` with their own packages
 
 ```bash
 nix flake lock   # pins the ralph input in this project's flake.lock
-nix develop      # your existing shell, now with `ralph` + `opencode` also on PATH
-RALPH_AGENT=opencode ralph build 10
+nix develop      # your existing shell, now with `ralph` + `opencode2` also on PATH
+RALPH_AGENT=opencode2 ralph build 10
 ```
 
 ## nix profile
@@ -116,10 +116,10 @@ RALPH_AGENT=opencode ralph build 10
 # install ralph + an agent straight into your user profile — no flake.nix, no
 # `nix run`/`nix develop` prefix needed afterwards, just on PATH everywhere
 nix profile install github:n-at-han-k/ralph.nix#ralph
-nix profile install github:n-at-han-k/ralph.nix#opencode
+nix profile install github:n-at-han-k/ralph.nix#opencode2
 
 cd ~/code/my-project
-RALPH_AGENT=opencode ralph build 10
+RALPH_AGENT=opencode2 ralph build 10
 ```
 
 ```bash
@@ -148,7 +148,7 @@ nix profile upgrade --all
         modules = [{
           home.packages = with ralph.packages.${system}; [
             ralph
-            opencode
+            opencode2
             claude-code
             pi
           ];
@@ -162,5 +162,5 @@ nix profile upgrade --all
 home-manager switch --flake .#nathan
 
 cd ~/code/my-project
-RALPH_AGENT=opencode ralph build 10
+RALPH_AGENT=opencode2 ralph build 10
 ```
