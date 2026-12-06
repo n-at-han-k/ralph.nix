@@ -15,6 +15,11 @@
 # agents shipped by numtide/llm-agents.nix. Neither is treated as "the" agent.
 #
 # Usage:
+#   ralph init [claude]              # scaffold PROMPT_plan.md/PROMPT_build.md/AGENTS.md/
+#                                     # IMPLEMENTATION_PLAN.md/specs/ into the current dir.
+#                                     # Default prompts are agent-neutral (for opencode/pi/
+#                                     # custom agents); `ralph init claude` uses the
+#                                     # playbook's own Claude-subagent prompts instead.
 #   ralph [plan|build] [max_iterations]
 #   RALPH_AGENT_CMD='claude -p --dangerously-skip-permissions --model opus' ralph build
 #   RALPH_AGENT=opencode ralph plan 1
@@ -34,6 +39,38 @@
 # - The loop is intentionally dumb: state lives in files/git, not in context.
 
 set -euo pipefail
+
+# Baked in at build time (see flake.nix) to the nix store paths of ./template and
+# ./ralph-playbook/files, so `ralph init` works regardless of cwd.
+TEMPLATE_DIR="@TEMPLATE_DIR@"
+PLAYBOOK_FILES_DIR="@PLAYBOOK_FILES_DIR@"
+
+if [ "${1:-}" = "init" ]; then
+  if [ -e PROMPT_plan.md ] || [ -e PROMPT_build.md ]; then
+    echo "Error: PROMPT_plan.md or PROMPT_build.md already exists in $(pwd); refusing to overwrite." >&2
+    exit 1
+  fi
+
+  mkdir -p specs
+  cp "$TEMPLATE_DIR/AGENTS.md" .
+  cp "$TEMPLATE_DIR/IMPLEMENTATION_PLAN.md" .
+  if [ "${2:-}" = "claude" ]; then
+    cp "$PLAYBOOK_FILES_DIR/PROMPT_plan.md" .
+    cp "$PLAYBOOK_FILES_DIR/PROMPT_build.md" .
+    echo "Wrote PROMPT_plan.md/PROMPT_build.md (Claude Code subagent variant, from the playbook)."
+  else
+    cp "$TEMPLATE_DIR/PROMPT_plan.md" .
+    cp "$TEMPLATE_DIR/PROMPT_build.md" .
+    echo "Wrote PROMPT_plan.md/PROMPT_build.md (agent-neutral variant, for opencode/pi/custom agents)."
+  fi
+  echo "Also wrote AGENTS.md, IMPLEMENTATION_PLAN.md, specs/ into $(pwd)."
+  echo ""
+  echo "Next:"
+  echo "  \$EDITOR PROMPT_plan.md   # replace [project-specific goal]"
+  echo "  \$EDITOR specs/overview.md"
+  echo "  RALPH_AGENT=opencode ralph plan 1"
+  exit 0
+fi
 
 if [ "${1:-}" = "plan" ]; then
   MODE="plan"

@@ -3,13 +3,10 @@
 ## nix run
 
 ```bash
-# one-time setup, inside the project you want Ralph to work on
+# one-time setup, inside the project you want Ralph to work on: writes
+# PROMPT_plan.md, PROMPT_build.md, AGENTS.md, IMPLEMENTATION_PLAN.md, specs/
 cd ~/code/my-project
-mkdir -p specs
-cp ~/src/ralph.nix/prompts/PROMPT_plan.md .
-cp ~/src/ralph.nix/prompts/PROMPT_build.md .
-cp ~/src/ralph.nix/ralph-playbook/files/AGENTS.md .
-cp ~/src/ralph.nix/ralph-playbook/files/IMPLEMENTATION_PLAN.md .
+nix run github:n-at-han-k/ralph.nix -- init
 $EDITOR PROMPT_plan.md   # replace "[project-specific goal]" with your actual goal
 $EDITOR specs/overview.md  # write down what you're building
 
@@ -24,10 +21,9 @@ RALPH_AGENT=opencode nix run github:n-at-han-k/ralph.nix -- build      # unlimit
 ```
 
 ```bash
-# same thing with Claude Code instead of opencode — use the playbook's own prompt
-# files here, not prompts/, since they use Claude Code's subagent feature directly
-cp ~/src/ralph.nix/ralph-playbook/files/PROMPT_plan.md .
-cp ~/src/ralph.nix/ralph-playbook/files/PROMPT_build.md .
+# same thing with Claude Code instead of opencode — `init claude` writes the
+# playbook's own prompt files, which use Claude Code's subagent feature directly
+nix run github:n-at-han-k/ralph.nix -- init claude
 RALPH_AGENT=claude nix run github:n-at-han-k/ralph.nix -- plan 1
 RALPH_AGENT=claude nix run github:n-at-han-k/ralph.nix -- build 10
 ```

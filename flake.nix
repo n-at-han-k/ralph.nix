@@ -25,7 +25,12 @@
           ralph = pkgs.writeShellApplication {
             name = "ralph";
             runtimeInputs = [ pkgs.git pkgs.coreutils ];
-            text = builtins.readFile ./ralph.sh;
+            # `ralph init` copies prompt/plan scaffolding from these two store paths,
+            # baked in at build time so it works regardless of invocation cwd.
+            text = builtins.replaceStrings
+              [ "@TEMPLATE_DIR@" "@PLAYBOOK_FILES_DIR@" ]
+              [ (toString ./template) (toString ./ralph-playbook/files) ]
+              (builtins.readFile ./ralph.sh);
           };
         in
         {
