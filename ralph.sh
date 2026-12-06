@@ -116,14 +116,14 @@ if [ -z "${TMUX:-}" ] && [ "${RALPH_NO_TMUX:-}" != "1" ] && command -v tmux >/de
   window="$(basename "$(pwd)" | tr '.:' '_')-$(printf '%02x' $((RANDOM % 256)))"
   cmd=$(printf '%q ' "$0" "$@")
   cmd=${cmd% }
-  if ! tmux has-session -t "=$session" 2>/dev/null; then
-    tmux new-session -d -s "$session" -n "$window" -c "$(pwd)"
-    tmux send-keys -t "=$session" "$cmd" C-m
+  if ! tmux has-session -t "$session" 2>/dev/null; then
+    pane=$(tmux new-session -d -s "$session" -n "$window" -c "$(pwd)" -P -F '#{pane_id}')
+    tmux send-keys -t "$pane" "$cmd" C-m
   else
     pane=$(tmux new-window -t "=$session" -n "$window" -c "$(pwd)" -P -F '#{pane_id}')
     tmux send-keys -t "$pane" "$cmd" C-m
   fi
-  exec tmux attach-session -t "=$session"
+  exec tmux attach-session -t "$session"
 fi
 
 AGENT="${RALPH_AGENT:-}"
