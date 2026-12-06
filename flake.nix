@@ -1,0 +1,86 @@
+{
+  description = "Ralph loop runner (opencode / claude / pi) packaged via numtide/llm-agents.nix";
+
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
+    systems.url = "github:nix-systems/default";
+    llm-agents = {
+      url = "github:numtide/llm-agents.nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.systems.follows = "systems";
+    };
+  };
+
+  outputs = { self, nixpkgs, systems, llm-agents }:
+    let
+      eachSystem = nixpkgs.lib.genAttrs (import systems);
+      pkgsFor = system: import nixpkgs { inherit system; };
+      agentPkgs = system: llm-agents.packages.${system};
+    in
+    {
+      packages = eachSystem (system:
+        let
+          pkgs = pkgsFor system;
+          agents = agentPkgs system;
+          ralph = pkgs.writeShellApplication {
+            name = "ralph";
+            runtimeInputs = [ pkgs.git pkgs.coreutils ];
+            text = builtins.readFile ./ralph.sh;
+          };
+        in
+        {
+          default = ralph;
+          ralph = ralph;
+          # Convenience re-exports so you can `nix run` agents from this flake.
+          inherit (agents) opencode pi;
+          claude-code = agents.claude-code;
+          claude = agents.claude-code;
+        });
+
+      # Dev shell with the loop script + selected agents available.
+      # Usage:
+      #   nix develop ~/src/ralph.nix          # opencode + claude-code + pi + ralph
+      #   nix develop ~/src/ralph.nix#opencode # just opencode + ralph
+      devShells = eachSystem (system:
+        let
+          pkgs = pkgsFor system;
+          agents = agentPkgs system;
+          ralph = self.packages.${system}.ralph;
+          mkShell = name: extra: pkgs.mkShell {
+            inherit name;
+            packages = [ ralph pkgs.git pkgs.nodejs ] ++ extra;
+            shellHook = ''
+              echo "ralph: loop runner available (ralph plan|build [max])"
+              echo "agents on PATH: $(command -v opencode >/dev/null 2>&1 && printf 'opencode ')$(command -v claude >/dev/null 2>&1 && printf 'claude ')$(command -v pi >/dev/null 2>&1 && printf 'pi ')"
+            '';
+          };
+        in
+        {
+          default = mkShell "ralph" [ agents.opencode agents.claude-code agents.pi ];
+          opencode = mkShell "ralph-opencode" [ agents.opencode ];
+          claude = mkShell "ralph-claude" [ agents.claude-code ];
+          pi = mkShell "ralph-pi" [ agents.pi ];
+        });
+
+      apps = eachSystem (system:
+        let
+          pkgs = pkgsFor system;
+          agents = agentPkgs system;
+          mkApp = pkg: bin: {
+            type = "app";
+            program = "${pkg}/bin/${bin}";
+          };
+        in
+        {
+          default = {
+            type = "app";
+            program = "${self.packages.${system}.ralph}/bin/ralph";
+          };
+          ralph = self.apps.${system}.default;
+          opencode = mkApp agents.opencode "opencode";
+          claude = mkApp agents.claude-code "claude";
+          claude-code = mkApp agents.claude-code "claude";
+          pi = mkApp agents.pi "pi";
+        });
+    };
+}

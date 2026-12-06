@@ -1,0 +1,3 @@
+[submodule "ralph-playbook"]
+	path = ralph-playbook
+	url = https://github.com/fork-handel/ralph-playbook
