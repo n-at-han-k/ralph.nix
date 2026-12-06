@@ -60,6 +60,24 @@ RALPH_AGENT=opencode nix run ralph -- build 10
 nix run ralph#opencode
 ```
 
+## nix flake init
+
+```bash
+mkdir -p ~/code/my-new-project && cd ~/code/my-new-project
+nix flake init -t github:n-at-han-k/ralph.nix
+
+# this drops in: flake.nix (devShell with ralph + opencode), .envrc, .gitignore,
+# PROMPT_plan.md, PROMPT_build.md, AGENTS.md, IMPLEMENTATION_PLAN.md, specs/
+$EDITOR PROMPT_plan.md   # replace "[project-specific goal]" with your actual goal
+$EDITOR specs/overview.md
+
+nix flake lock
+direnv allow   # or: nix develop
+
+RALPH_AGENT=opencode ralph plan 1
+RALPH_AGENT=opencode ralph build 10
+```
+
 ## flake devshell
 
 Most projects already have their own `devShells.default` with their own packages. Add
