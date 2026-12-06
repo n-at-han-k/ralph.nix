@@ -82,5 +82,13 @@
           claude-code = mkApp agents.claude-code "claude";
           pi = mkApp agents.pi "pi";
         });
+
+      templates = {
+        default = {
+          path = ./template;
+          description = "Ralph loop devShell (opencode/claude/pi) + prompt templates";
+        };
+        ralph = self.templates.default;
+      };
     };
 }
