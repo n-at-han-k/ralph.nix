@@ -52,8 +52,20 @@ if [ "${1:-}" = "init" ]; then
   fi
 
   mkdir -p specs
-  cp "$TEMPLATE_DIR/AGENTS.md" .
-  cp "$TEMPLATE_DIR/IMPLEMENTATION_PLAN.md" .
+  # Never clobber a project's existing AGENTS.md/IMPLEMENTATION_PLAN.md — append the
+  # template section to it instead of silently skipping, so the content isn't lost.
+  if [ -e AGENTS.md ]; then
+    { printf '\n\n<!-- appended by `ralph init` -->\n\n'; cat "$TEMPLATE_DIR/AGENTS.md"; } >> AGENTS.md
+    echo "AGENTS.md already existed; appended the template section to it."
+  else
+    cp "$TEMPLATE_DIR/AGENTS.md" .
+  fi
+  if [ -e IMPLEMENTATION_PLAN.md ]; then
+    { printf '\n\n<!-- appended by `ralph init` -->\n\n'; cat "$TEMPLATE_DIR/IMPLEMENTATION_PLAN.md"; } >> IMPLEMENTATION_PLAN.md
+    echo "IMPLEMENTATION_PLAN.md already existed; appended the template section to it."
+  else
+    cp "$TEMPLATE_DIR/IMPLEMENTATION_PLAN.md" .
+  fi
   if [ "${2:-}" = "claude" ]; then
     cp "$PLAYBOOK_FILES_DIR/PROMPT_plan.md" .
     cp "$PLAYBOOK_FILES_DIR/PROMPT_build.md" .
