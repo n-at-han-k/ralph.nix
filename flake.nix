@@ -24,7 +24,7 @@
           agents = agentPkgs system;
           ralph = pkgs.writeShellApplication {
             name = "ralph";
-            runtimeInputs = [ pkgs.git pkgs.coreutils ];
+            runtimeInputs = [ pkgs.git pkgs.coreutils pkgs.tmux ];
             # `ralph init` copies prompt/plan scaffolding from these two store paths,
             # baked in at build time so it works regardless of invocation cwd.
             text = builtins.replaceStrings
@@ -55,7 +55,7 @@
           ralph = self.packages.${system}.ralph;
           mkShell = name: extra: pkgs.mkShell {
             inherit name;
-            packages = [ ralph pkgs.git pkgs.nodejs ] ++ extra;
+            packages = [ ralph pkgs.git pkgs.nodejs pkgs.tmux ] ++ extra;
             shellHook = ''
               echo "ralph: loop runner available (ralph plan|build [max])"
               echo "agents on PATH: $(command -v opencode2 >/dev/null 2>&1 && printf 'opencode2 ')$(command -v claude >/dev/null 2>&1 && printf 'claude ')$(command -v pi >/dev/null 2>&1 && printf 'pi ')"

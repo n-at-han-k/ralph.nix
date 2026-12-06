@@ -110,6 +110,12 @@ if [ -z "${RALPH_AGENT_CMD:-}" ] && [ -z "${RALPH_AGENT:-}" ]; then
   exit 1
 fi
 
+# Run inside tmux for observability (attach/detach, scrollback). Opt out with RALPH_NO_TMUX=1.
+if [ -z "${TMUX:-}" ] && [ "${RALPH_NO_TMUX:-}" != "1" ] && command -v tmux >/dev/null 2>&1; then
+  session="ralph-$(basename "$(pwd)" | tr '.:' '_')"
+  exec tmux new-session -A -s "$session" -- "$0" "$@"
+fi
+
 AGENT="${RALPH_AGENT:-}"
 ITERATION=0
 CURRENT_BRANCH=$(git branch --show-current 2>/dev/null || echo "")
