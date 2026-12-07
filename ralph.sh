@@ -9,9 +9,9 @@
 # particular coding agent. The playbook's own core loop is just
 #   while :; do cat PROMPT.md | <your-agent>; done
 # — any CLI that can read a prompt and run non-interactively to completion
-# qualifies. You MUST tell it which agent to run, either via RALPH_AGENT_CMD
+# qualifies. You MUST tell it which agent to run, either via --agent-cmd
 # (works with literally any agent, including ones this script has never heard
-# of) or via RALPH_AGENT naming one of a few bundled convenience presets for
+# of) or via --agent naming one of a few bundled convenience presets for
 # agents shipped by numtide/llm-agents.nix. Neither is treated as "the" agent.
 #
 # Usage:
@@ -20,19 +20,21 @@
 #                                     # Default prompts are agent-neutral (for opencode2/pi/
 #                                     # custom agents); `ralph init claude` uses the
 #                                     # playbook's own Claude-subagent prompts instead.
-#   ralph [plan|build] [max_iterations]
-#   RALPH_AGENT_CMD='claude -p --dangerously-skip-permissions --model opus' ralph build
-#   RALPH_AGENT=opencode2 ralph plan 1
-#   RALPH_AGENT=claude    ralph build
-#   RALPH_AGENT=pi        ralph build
+#   ralph [options] [plan|build] [max_iterations]
+#   ralph --agent-cmd 'claude -p --dangerously-skip-permissions --model opus' build
+#   ralph --agent opencode2 plan 1
+#   ralph --agent claude build
+#   ralph --agent pi build
 #
 # Agent selection (required — no default):
-#   RALPH_AGENT_CMD=<full command>        # primary interface; receives prompt on stdin.
+#   --agent-cmd <command>                 # primary interface; receives prompt on stdin.
 #                                         # Works with any headless agent CLI, not just
 #                                         # the presets below.
-#   RALPH_AGENT=opencode|opencode2|claude|pi # convenience presets for llm-agents.nix agents;
-#                                         # ignored if RALPH_AGENT_CMD is set.
-#   RALPH_MODEL=<model>                   # optional, preset-specific format
+#   --agent opencode|opencode2|claude|pi # convenience presets for llm-agents.nix agents;
+#                                         # ignored if --agent-cmd is set.
+#   --model <model>                       # optional, preset-specific
+#   --format <format>                     # optional, preset-specific output format
+#   --no-tmux                             # do not run build inside tmux
 #
 # Notes:
 # - Prompts are expected in the current project: PROMPT_plan.md / PROMPT_build.md
@@ -44,6 +46,75 @@ set -euo pipefail
 # ./ralph-playbook/files, so `ralph init` works regardless of cwd.
 TEMPLATE_DIR="@TEMPLATE_DIR@"
 PLAYBOOK_FILES_DIR="@PLAYBOOK_FILES_DIR@"
+
+usage() {
+  cat <<'EOF'
+Usage:
+  ralph init [claude]
+  ralph [options] [plan|build] [max_iterations]
+
+Options:
+  --agent <name>        Agent preset: opencode|opencode2|claude|pi
+  --agent-cmd <cmd>     Full agent command (reads prompt from stdin)
+  --model <model>       Model name (preset-specific)
+  --format <format>     Output format (preset-specific; e.g. stream-json)
+  --no-tmux             Do not run build inside tmux
+  -h, --help            Show this help
+
+Examples:
+  ralph init
+  ralph --agent opencode2 plan 1
+  ralph --agent opencode2 build 10
+  ralph --agent claude build
+  ralph --agent-cmd 'codex exec --full-auto' build 10
+EOF
+}
+
+AGENT_CMD="${RALPH_AGENT_CMD:-}"
+AGENT="${RALPH_AGENT:-}"
+MODEL="${RALPH_MODEL:-}"
+FORMAT="${RALPH_FORMAT:-}"
+NO_TMUX="${RALPH_NO_TMUX:-}"
+ORIGINAL_ARGS=("$@")
+
+POSITIONAL=()
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --agent)
+      [ $# -ge 2 ] || { echo "Error: --agent requires a value" >&2; exit 1; }
+      AGENT="$2"; shift 2 ;;
+    --agent=*)
+      AGENT="${1#*=}"; shift ;;
+    --agent-cmd)
+      [ $# -ge 2 ] || { echo "Error: --agent-cmd requires a value" >&2; exit 1; }
+      AGENT_CMD="$2"; shift 2 ;;
+    --agent-cmd=*)
+      AGENT_CMD="${1#*=}"; shift ;;
+    --model)
+      [ $# -ge 2 ] || { echo "Error: --model requires a value" >&2; exit 1; }
+      MODEL="$2"; shift 2 ;;
+    --model=*)
+      MODEL="${1#*=}"; shift ;;
+    --format)
+      [ $# -ge 2 ] || { echo "Error: --format requires a value" >&2; exit 1; }
+      FORMAT="$2"; shift 2 ;;
+    --format=*)
+      FORMAT="${1#*=}"; shift ;;
+    --no-tmux)
+      NO_TMUX=1; shift ;;
+    -h|--help)
+      usage; exit 0 ;;
+    --)
+      shift; POSITIONAL+=("$@"); break ;;
+    -*)
+      echo "Error: unknown option: $1" >&2
+      usage >&2
+      exit 1 ;;
+    *)
+      POSITIONAL+=("$1"); shift ;;
+  esac
+done
+set -- "${POSITIONAL[@]+"${POSITIONAL[@]}"}"
 
 if [ "${1:-}" = "init" ]; then
   if [ -e PROMPT_plan.md ] || [ -e PROMPT_build.md ]; then
@@ -82,7 +153,7 @@ if [ "${1:-}" = "init" ]; then
   echo "Next:"
   echo "  \$EDITOR PROMPT_plan.md   # replace [project-specific goal]"
   echo "  \$EDITOR specs/overview.md"
-  echo "  RALPH_AGENT=opencode2 ralph plan 1"
+  echo "  ralph --agent opencode2 plan 1"
   exit 0
 fi
 
@@ -104,17 +175,16 @@ else
   MAX_ITERATIONS=0
 fi
 
-if [ -z "${RALPH_AGENT_CMD:-}" ] && [ -z "${RALPH_AGENT:-}" ]; then
-  echo "Error: no agent selected. Set RALPH_AGENT_CMD=<full command> (any agent)" >&2
-  echo "       or RALPH_AGENT=opencode|opencode2|claude|pi (bundled presets). No default is chosen for you." >&2
+if [ -z "$AGENT_CMD" ] && [ -z "$AGENT" ]; then
+  echo "Error: no agent selected. Pass --agent-cmd <cmd> (any agent) or --agent opencode|opencode2|claude|pi." >&2
   exit 1
 fi
 
-# Run inside tmux for observability (attach/detach, scrollback). Opt out with RALPH_NO_TMUX=1.
-if [ -z "${TMUX:-}" ] && [ "${RALPH_NO_TMUX:-}" != "1" ] && command -v tmux >/dev/null 2>&1; then
+# Run build inside tmux for observability (attach/detach, scrollback). Opt out with --no-tmux.
+if [ "$MODE" = "build" ] && [ -z "${TMUX:-}" ] && [ "$NO_TMUX" != "1" ] && command -v tmux >/dev/null 2>&1; then
   session="ralph"
   window="$(basename "$(pwd)" | tr '.:' '_')-$(printf '%02x' $((RANDOM % 256)))"
-  cmd=$(printf '%q ' "$0" "$@")
+  cmd=$(printf '%q ' "$0" ${ORIGINAL_ARGS[@]+"${ORIGINAL_ARGS[@]}"})
   cmd=${cmd% }
   if ! tmux has-session -t "$session" 2>/dev/null; then
     pane=$(tmux new-session -d -s "$session" -n "$window" -c "$(pwd)" -P -F '#{pane_id}')
@@ -126,14 +196,13 @@ if [ -z "${TMUX:-}" ] && [ "${RALPH_NO_TMUX:-}" != "1" ] && command -v tmux >/de
   exec tmux attach-session -t "$session"
 fi
 
-AGENT="${RALPH_AGENT:-}"
 ITERATION=0
 CURRENT_BRANCH=$(git branch --show-current 2>/dev/null || echo "")
 
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 echo "Mode:   $MODE"
 echo "Prompt: $PROMPT_FILE"
-echo "Agent:  $(if [ -n "${RALPH_AGENT_CMD:-}" ]; then echo "custom (RALPH_AGENT_CMD)"; else echo "$AGENT"; fi)"
+echo "Agent:  $(if [ -n "$AGENT_CMD" ]; then echo "custom (--agent-cmd)"; else echo "$AGENT"; fi)"
 echo "Branch: ${CURRENT_BRANCH:-"(no git branch)"}"
 [ "$MAX_ITERATIONS" -gt 0 ] && echo "Max:    $MAX_ITERATIONS iterations"
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
@@ -149,9 +218,9 @@ run_agent() {
   prompt="$(cat "$prompt_file")"
 
   # Explicit override wins: command must read the prompt from stdin.
-  if [ -n "${RALPH_AGENT_CMD:-}" ]; then
+  if [ -n "$AGENT_CMD" ]; then
     # shellcheck disable=SC2086
-    printf '%s\n' "$prompt" | eval "$RALPH_AGENT_CMD"
+    printf '%s\n' "$prompt" | eval "$AGENT_CMD"
     return
   fi
 
@@ -160,11 +229,11 @@ run_agent() {
       # OpenCode headless mode. --auto auto-approves non-denied permissions (YOLO for the loop).
       # Fresh session per invocation = fresh context (core Ralph principle).
       local args=(opencode2 run --auto)
-      if [ -n "${RALPH_MODEL:-}" ]; then
-        args+=(--model "$RALPH_MODEL")
+      if [ -n "$MODEL" ]; then
+        args+=(--model "$MODEL")
       fi
-      if [ -n "${RALPH_FORMAT:-}" ]; then
-        args+=(--format "$RALPH_FORMAT")
+      if [ -n "$FORMAT" ]; then
+        args+=(--format "$FORMAT")
       fi
       "${args[@]}" "$prompt"
       ;;
@@ -173,14 +242,14 @@ run_agent() {
       #   cat PROMPT.md | claude -p --dangerously-skip-permissions \
       #     --output-format=stream-json --model opus --verbose
       # --verbose + --output-format=stream-json are the playbook's defaults (consumed by
-      # loop_streamed.sh/parse_stream.js for monitoring); override with RALPH_FORMAT if needed.
+      # loop_streamed.sh/parse_stream.js for monitoring); override with --format if needed.
       local args=(claude -p --dangerously-skip-permissions --verbose)
-      if [ -n "${RALPH_MODEL:-}" ]; then
-        args+=(--model "$RALPH_MODEL")
+      if [ -n "$MODEL" ]; then
+        args+=(--model "$MODEL")
       else
         args+=(--model opus)
       fi
-      args+=(--output-format "${RALPH_FORMAT:-stream-json}")
+      args+=(--output-format "${FORMAT:-stream-json}")
       printf '%s\n' "$prompt" | "${args[@]}"
       ;;
     pi)
@@ -191,13 +260,13 @@ run_agent() {
       # project-local AGENTS.md/config files, it does not bypass tool-call confirmations);
       # verify with `pi --help` for your installed version if tool calls still block.
       local args=(pi -p)
-      if [ -n "${RALPH_MODEL:-}" ]; then
-        args+=(--model "$RALPH_MODEL")
+      if [ -n "$MODEL" ]; then
+        args+=(--model "$MODEL")
       fi
       "${args[@]}" "$prompt"
       ;;
     *)
-      echo "Unknown RALPH_AGENT='$AGENT'. Use opencode|opencode2|claude|pi or set RALPH_AGENT_CMD." >&2
+      echo "Unknown agent '$AGENT'. Use opencode|opencode2|claude|pi or pass --agent-cmd." >&2
       exit 1
       ;;
   esac
