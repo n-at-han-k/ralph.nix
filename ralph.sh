@@ -278,6 +278,21 @@ while true; do
     break
   fi
 
+  if [ -x "$(dirname -- "$0")/plan-complete.sh" ]; then
+    checker="$(dirname -- "$0")/plan-complete.sh"
+  elif [ -x "$(dirname -- "$0")/plan-complete" ]; then
+    checker="$(dirname -- "$0")/plan-complete"
+  else
+    checker="plan-complete"
+  fi
+
+  if [ "$MODE" = "build" ]; then
+    if "$checker" IMPLEMENTATION_PLAN.md; then
+      echo "All tasks complete; exiting."
+      exit 0
+    fi
+  fi
+
   run_agent "$PROMPT_FILE"
 
   if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then

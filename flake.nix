@@ -22,26 +22,50 @@
         let
           pkgs = pkgsFor system;
           agents = agentPkgs system;
-          ralph = pkgs.writeShellApplication {
+          plan-complete = pkgs.writeShellApplication {
+            name = "plan-complete";
+            runtimeInputs = [ pkgs.coreutils pkgs.gnugrep ];
+            text = builtins.readFile ./plan-complete.sh;
+          };
+          ralph = pkgs.symlinkJoin {
             name = "ralph";
-            runtimeInputs = [ pkgs.git pkgs.coreutils pkgs.tmux ];
-            # `ralph init` copies prompt/plan scaffolding from these two store paths,
-            # baked in at build time so it works regardless of invocation cwd.
-            text = builtins.replaceStrings
-              [ "@TEMPLATE_DIR@" "@PLAYBOOK_FILES_DIR@" ]
-              [ (toString ./template) (toString ./ralph-playbook/files) ]
-              (builtins.readFile ./ralph.sh);
+            paths = [
+              (pkgs.writeShellApplication {
+                name = "ralph";
+                runtimeInputs = [ pkgs.git pkgs.coreutils pkgs.tmux ];
+                # `ralph init` copies prompt/plan scaffolding from these two store paths,
+                # baked in at build time so it works regardless of invocation cwd.
+                text = builtins.replaceStrings
+                  [ "@TEMPLATE_DIR@" "@PLAYBOOK_FILES_DIR@" ]
+                  [ (toString ./template) (toString ./ralph-playbook/files) ]
+                  (builtins.readFile ./ralph.sh);
+              })
+              plan-complete
+            ];
           };
         in
         {
           default = ralph;
           ralph = ralph;
+          inherit plan-complete;
           # Convenience re-exports so you can `nix run` agents from this flake.
           inherit (agents) pi;
           opencode = agents.opencode2;
           opencode2 = agents.opencode2;
           claude-code = agents.claude-code;
           claude = agents.claude-code;
+        });
+
+      checks = eachSystem (system:
+        let
+          pkgs = pkgsFor system;
+          plan-complete = self.packages.${system}.plan-complete;
+        in
+        {
+          plan-complete = pkgs.runCommand "plan-complete-test" { } ''
+            bash ${./plan-complete-test.sh} ${plan-complete}/bin/plan-complete
+            touch $out
+          '';
         });
 
       # Dev shell with the loop script + selected agents available.

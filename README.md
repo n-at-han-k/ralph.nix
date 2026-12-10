@@ -20,6 +20,8 @@ nix run github:n-at-han-k/ralph.nix -- --agent opencode2 build 10   # stop after
 nix run github:n-at-han-k/ralph.nix -- --agent opencode2 build      # unlimited, Ctrl-C to stop
 ```
 
+The build loop checks for unfinished tasks by searching `IMPLEMENTATION_PLAN.md` for markdown checkboxes, and exits when only `- [x]` remains.
+
 ```bash
 # same thing with Claude Code instead of opencode2 — `init claude` writes the
 # playbook's own prompt files, which use Claude Code's subagent feature directly
