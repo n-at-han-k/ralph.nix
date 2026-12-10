@@ -22,6 +22,24 @@ nix run github:n-at-han-k/ralph.nix -- --agent opencode2 build      # unlimited,
 
 The build loop checks for unfinished tasks by searching `IMPLEMENTATION_PLAN.md` for markdown checkboxes, and exits when only `- [x]` remains.
 
+Notify on finish by chaining a command after the loop with `;`:
+
+```bash
+nix run github:n-at-han-k/ralph.nix -- --agent opencode2 build; nix run nixpkgs#libnotify -- notify-send "Ralph" "Build finished"
+```
+
+Or hear it instead:
+
+```bash
+nix run github:n-at-han-k/ralph.nix -- --agent opencode2 build; nix run nixpkgs#espeak-ng -- "Ralph build finished"
+```
+
+Or use this repo's bundled `notify` (ding, then voice):
+
+```bash
+nix run github:n-at-han-k/ralph.nix -- --agent opencode2 build; nix run github:n-at-han-k/ralph.nix#notify -- "ralph build finished"
+```
+
 ```bash
 # same thing with Claude Code instead of opencode2 — `init claude` writes the
 # playbook's own prompt files, which use Claude Code's subagent feature directly

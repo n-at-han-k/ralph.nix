@@ -27,6 +27,14 @@
             runtimeInputs = [ pkgs.coreutils pkgs.gnugrep ];
             text = builtins.readFile ./plan-complete.sh;
           };
+          notify = pkgs.writeShellApplication {
+            name = "notify";
+            runtimeInputs = [ pkgs.espeak-ng pkgs.pulseaudio ];
+            text = builtins.replaceStrings
+              [ "@SOUND_THEME@" ]
+              [ "${pkgs.sound-theme-freedesktop}" ]
+              (builtins.readFile ./notify.sh);
+          };
           ralph = pkgs.symlinkJoin {
             name = "ralph";
             paths = [
@@ -47,7 +55,7 @@
         {
           default = ralph;
           ralph = ralph;
-          inherit plan-complete;
+          inherit plan-complete notify;
           # Convenience re-exports so you can `nix run` agents from this flake.
           inherit (agents) pi;
           opencode = agents.opencode2;
@@ -109,6 +117,7 @@
             program = "${self.packages.${system}.ralph}/bin/ralph";
           };
           ralph = self.apps.${system}.default;
+          notify = mkApp self.packages.${system}.notify "notify";
           opencode = mkApp agents.opencode2 "opencode2";
           opencode2 = mkApp agents.opencode2 "opencode2";
           claude = mkApp agents.claude-code "claude";
